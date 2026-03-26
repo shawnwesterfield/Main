@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roth IRA Projection</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3349;
+      --accent: #6c63ff;
+      --accent2: #48cfad;
+      --text: #e8eaf0;
+      --muted: #7a80a0;
+      --danger: #ff6b6b;
+      --gold: #ffd166;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    header p {
+      color: var(--muted);
+      margin-top: 6px;
+      font-size: 0.95rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .panel h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 20px;
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .field label span {
+      color: var(--accent2);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(108,99,255,0.5);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: none;
+    }
+
+    .number-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .number-input:focus { border-color: var(--accent); }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .toggle-row label { font-size: 0.875rem; color: var(--text); }
+
+    .toggle {
+      position: relative;
+      width: 44px;
+      height: 24px;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--surface2);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: 1px solid var(--border);
+    }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 3px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--accent); border-color: var(--accent); }
+    .toggle input:checked + .toggle-track::after { transform: translateX(20px); background: #fff; }
+
+    /* Stats grid */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-card.highlight {
+      grid-column: span 2;
+      background: linear-gradient(135deg, rgba(108,99,255,0.15), rgba(72,207,173,0.10));
+      border-color: rgba(108,99,255,0.4);
+    }
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 6px;
+    }
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .stat-card.highlight .stat-value {
+      font-size: 1.9rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Chart */
+    .chart-container {
+      position: relative;
+      height: 320px;
+      margin-bottom: 24px;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    thead th {
+      background: var(--surface2);
+      padding: 10px 12px;
+      text-align: right;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; border-radius: 8px 0 0 8px; }
+    thead th:last-child { border-radius: 0 8px 8px 0; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 10px 12px; text-align: right; color: var(--text); }
+    tbody td:first-child { text-align: left; color: var(--muted); }
+    tbody td.positive { color: var(--accent2); }
+    .milestone { background: rgba(108,99,255,0.07) !important; }
+    .milestone td:first-child { font-weight: 600; color: var(--accent); }
+
+    .limit-warning {
+      font-size: 0.78rem;
+      color: var(--gold);
+      background: rgba(255,209,102,0.08);
+      border: 1px solid rgba(255,209,102,0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Roth IRA Projection</h1>
+    <p>Visualize your tax-free retirement growth</p>
+  </header>
+
+  <div class="layout">
+    <!-- Inputs -->
+    <aside class="panel">
+      <h2>Inputs</h2>
+
+      <div class="field">
+        <label>Current Age <span id="lbl-age">30</span></label>
+        <input type="range" id="current-age" min="18" max="70" value="30" />
+      </div>
+      <div class="field">
+        <label>Retirement Age <span id="lbl-retire">65</span></label>
+        <input type="range" id="retire-age" min="40" max="80" value="65" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <label>Current Balance ($)</label>
+        <input class="number-input" type="number" id="current-balance" value="5000" min="0" step="500" />
+      </div>
+      <div class="field">
+        <label>Annual Contribution ($)</label>
+        <input class="number-input" type="number" id="annual-contrib" value="7000" min="0" step="500" />
+        <div id="contrib-warning" class="limit-warning" style="display:none"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field">
+        <label>Expected Annual Return <span id="lbl-return">7%</span></label>
+        <input type="range" id="annual-return" min="1" max="15" value="7" step="0.5" />
+      </div>
+      <div class="field">
+        <label>Inflation Rate <span id="lbl-inflation">3%</span></label>
+        <input type="range" id="inflation-rate" min="0" max="8" value="3" step="0.5" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-row">
+        <label>Show inflation-adjusted values</label>
+        <label class="toggle">
+          <input type="checkbox" id="show-real" checked />
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <label>Increase contributions with inflation</label>
+        <label class="toggle">
+          <input type="checkbox" id="inflate-contrib" />
+          <span class="toggle-track"></span>
+        </label>
+      </div>
+    </aside>
+
+    <!-- Results -->
+    <main>
+      <div class="panel" style="margin-bottom:24px">
+        <h2>Summary</h2>
+        <div class="stats">
+          <div class="stat-card highlight">
+            <div class="stat-label">Projected Balance at Retirement</div>
+            <div class="stat-value" id="stat-final">$0</div>
+            <div class="stat-sub" id="stat-final-real"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Contributions</div>
+            <div class="stat-value" id="stat-contrib">$0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Growth</div>
+            <div class="stat-value" id="stat-growth">$0</div>
+            <div class="stat-sub" id="stat-growth-pct"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Years of Growth</div>
+            <div class="stat-value" id="stat-years">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Monthly Withdrawl (4% Rule)</div>
+            <div class="stat-value" id="stat-monthly">$0</div>
+            <div class="stat-sub" id="stat-monthly-real"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:24px">
+        <h2>Growth Over Time</h2>
+        <div class="chart-container">
+          <canvas id="chart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Year-by-Year Breakdown</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Age</th>
+                <th>Year</th>
+                <th>Contribution</th>
+                <th>Balance</th>
+                <th>Growth</th>
+                <th>Real Balance</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ---- IRS Roth IRA limits (2025) ----
+    const LIMIT_STANDARD = 7000;
+    const LIMIT_CATCHUP = 8000; // age 50+
+
+    const fmt = (n) => '$' + Math.round(n).toLocaleString();
+    const pct = (n) => (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+
+    let chart = null;
+
+    function getInputs() {
+      return {
+        currentAge: +document.getElementById('current-age').value,
+        retireAge: +document.getElementById('retire-age').value,
+        balance: +document.getElementById('current-balance').value || 0,
+        contrib: +document.getElementById('annual-contrib').value || 0,
+        returnRate: +document.getElementById('annual-return').value / 100,
+        inflationRate: +document.getElementById('inflation-rate').value / 100,
+        showReal: document.getElementById('show-real').checked,
+        inflateContrib: document.getElementById('inflate-contrib').checked,
+      };
+    }
+
+    function project(inputs) {
+      const { currentAge, retireAge, balance, contrib, returnRate, inflationRate, inflateContrib } = inputs;
+      const years = Math.max(0, retireAge - currentAge);
+      const rows = [];
+      let bal = balance;
+      let totalContrib = balance;
+      let annualContrib = contrib;
+      const baseYear = new Date().getFullYear();
+
+      for (let y = 0; y < years; y++) {
+        const age = currentAge + y;
+        const year = baseYear + y;
+        const limit = age >= 50 ? LIMIT_CATCHUP : LIMIT_STANDARD;
+
+        if (inflateContrib && y > 0) {
+          annualContrib = contrib * Math.pow(1 + inflationRate, y);
+        }
+
+        const growth = bal * returnRate;
+        const c = inflateContrib ? annualContrib : contrib;
+        bal = bal + growth + c;
+        totalContrib += c;
+
+        const realFactor = Math.pow(1 + inflationRate, y + 1);
+        const realBal = bal / realFactor;
+
+        rows.push({ age: age + 1, year: year + 1, contrib: c, balance: bal, growth, realBal, limit, totalContrib });
+      }
+
+      return rows;
+    }
+
+    function update() {
+      const inputs = getInputs();
+      const rows = project(inputs);
+
+      // Labels
+      document.getElementById('lbl-age').textContent = inputs.currentAge;
+      document.getElementById('lbl-retire').textContent = inputs.retireAge;
+      document.getElementById('lbl-return').textContent = inputs.returnRate * 100 + '%';
+      document.getElementById('lbl-inflation').textContent = inputs.inflationRate * 100 + '%';
+
+      // Contribution warning
+      const warnEl = document.getElementById('contrib-warning');
+      const limit = inputs.currentAge >= 50 ? LIMIT_CATCHUP : LIMIT_STANDARD;
+      if (inputs.contrib > limit) {
+        warnEl.style.display = 'block';
+        warnEl.textContent = `⚠ IRS limit is ${fmt(limit)}/year (age ${inputs.currentAge >= 50 ? '50+' : '<50'}). Excess contributions may incur a 6% penalty.`;
+      } else {
+        warnEl.style.display = 'none';
+      }
+
+      if (rows.length === 0) {
+        document.getElementById('stat-final').textContent = fmt(inputs.balance);
+        return;
+      }
+
+      const last = rows[rows.length - 1];
+      const totalContrib = last.totalContrib;
+      const growth = last.balance - totalContrib;
+      const growthPct = totalContrib > 0 ? (growth / totalContrib) * 100 : 0;
+      const monthly4pct = last.balance * 0.04 / 12;
+      const monthly4pctReal = last.realBal * 0.04 / 12;
+
+      document.getElementById('stat-final').textContent = fmt(last.balance);
+      document.getElementById('stat-final-real').textContent = inputs.showReal
+        ? `${fmt(last.realBal)} in today's dollars`
+        : '';
+      document.getElementById('stat-contrib').textContent = fmt(totalContrib);
+      document.getElementById('stat-growth').textContent = fmt(growth);
+      document.getElementById('stat-growth-pct').textContent = pct(growthPct) + ' return on contributions';
+      document.getElementById('stat-years').textContent = rows.length;
+      document.getElementById('stat-monthly').textContent = fmt(monthly4pct) + '/mo';
+      document.getElementById('stat-monthly-real').textContent = inputs.showReal
+        ? `${fmt(monthly4pctReal)}/mo in today's dollars`
+        : '';
+
+      renderChart(rows, inputs);
+      renderTable(rows, inputs);
+    }
+
+    function renderChart(rows, inputs) {
+      const labels = rows.map(r => r.age);
+      const balances = rows.map(r => Math.round(r.balance));
+      const contribs = rows.map(r => Math.round(r.totalContrib));
+      const realBals = rows.map(r => Math.round(r.realBal));
+
+      const datasets = [
+        {
+          label: 'Nominal Balance',
+          data: balances,
+          borderColor: '#6c63ff',
+          backgroundColor: 'rgba(108,99,255,0.12)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 2,
+        },
+        {
+          label: 'Total Contributions',
+          data: contribs,
+          borderColor: '#48cfad',
+          backgroundColor: 'rgba(72,207,173,0.07)',
+          fill: true,
+          tension: 0.4,
+          pointRadius: 2,
+          borderDash: [5, 3],
+        },
+      ];
+
+      if (inputs.showReal) {
+        datasets.push({
+          label: "Real Balance (today's $)",
+          data: realBals,
+          borderColor: '#ffd166',
+          backgroundColor: 'transparent',
+          fill: false,
+          tension: 0.4,
+          pointRadius: 2,
+          borderDash: [3, 3],
+        });
+      }
+
+      if (chart) {
+        chart.data.labels = labels;
+        chart.data.datasets = datasets;
+        chart.update();
+      } else {
+        const ctx = document.getElementById('chart').getContext('2d');
+        chart = new Chart(ctx, {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                labels: { color: '#7a80a0', font: { size: 12 } },
+              },
+              tooltip: {
+                backgroundColor: '#22263a',
+                borderColor: '#2e3349',
+                borderWidth: 1,
+                titleColor: '#e8eaf0',
+                bodyColor: '#7a80a0',
+                callbacks: {
+                  title: (items) => `Age ${items[0].label}`,
+                  label: (item) => ` ${item.dataset.label}: ${fmt(item.raw)}`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: '#7a80a0', maxTicksLimit: 10 },
+                grid: { color: '#2e3349' },
+                title: { display: true, text: 'Age', color: '#7a80a0' },
+              },
+              y: {
+                ticks: {
+                  color: '#7a80a0',
+                  callback: (v) => '$' + (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v / 1000).toFixed(0) + 'K'),
+                },
+                grid: { color: '#2e3349' },
+              },
+            },
+          },
+        });
+      }
+    }
+
+    function renderTable(rows, inputs) {
+      const tbody = document.getElementById('table-body');
+      const milestones = new Set([100000, 250000, 500000, 1000000, 2000000]);
+      let prevBal = inputs.balance;
+      let hitMilestones = new Set();
+
+      const html = rows.map(r => {
+        // Check milestone crossing
+        let isMilestone = false;
+        for (const m of milestones) {
+          if (!hitMilestones.has(m) && r.balance >= m && prevBal < m) {
+            hitMilestones.add(m);
+            isMilestone = true;
+          }
+        }
+        prevBal = r.balance;
+
+        return `<tr class="${isMilestone ? 'milestone' : ''}">
+          <td>${r.age}</td>
+          <td>${r.year}</td>
+          <td>${fmt(r.contrib)}</td>
+          <td>${fmt(r.balance)}</td>
+          <td class="positive">${fmt(r.growth)}</td>
+          <td>${inputs.showReal ? fmt(r.realBal) : '—'}</td>
+        </tr>`;
+      }).join('');
+
+      tbody.innerHTML = html;
+    }
+
+    // Wire events
+    const inputs = ['current-age', 'retire-age', 'annual-return', 'inflation-rate',
+                    'current-balance', 'annual-contrib'];
+    const checks = ['show-real', 'inflate-contrib'];
+
+    inputs.forEach(id => document.getElementById(id).addEventListener('input', update));
+    checks.forEach(id => document.getElementById(id).addEventListener('change', update));
+
+    // Enforce retire > current age
+    document.getElementById('current-age').addEventListener('input', function () {
+      const retireEl = document.getElementById('retire-age');
+      if (+retireEl.value <= +this.value) {
+        retireEl.value = +this.value + 1;
+      }
+      update();
+    });
+
+    update();
+  </script>
+</body>
+</html>
